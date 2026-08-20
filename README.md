@@ -45,6 +45,8 @@ deepseek --port 8080     # web flags pass through
 
 The host fetches the npm package metadata, and the browser half renders:
 
+- a fixed top-right status dot (green = latest, yellow = update) with a
+  hover card: release details plus one-click update + restart
 - a collapsible banner above the composer: `version x is available (current y)`
 - a sidebar footer entry that is visible even before a session is open
 - details: version, publish time, description, repository, dist-tags and a
@@ -137,6 +139,7 @@ Atomic on-disk state:
 | `GET /api-deepseek-launcher/status` | Current status, release details, launcher state |
 | `POST /api-deepseek-launcher/refresh` | Force an immediate check |
 | `POST /api-deepseek-launcher/dismiss` | Dismiss the current version |
+| `POST /api-deepseek-launcher/update-and-restart` | One-click update + restart (requires `{confirm:true}`) |
 | `GET /api-deepseek-launcher/settings` | Read current settings |
 | `POST /api-deepseek-launcher/settings` | Save settings and apply them live |
 

@@ -43,6 +43,7 @@ deepseek --port 8080     # 透传 web 参数
 
 宿主端从 npm registry 抓取完整 release 元数据，浏览器端渲染：
 
+- 右上角常驻状态点：绿色 = 最新，黄色 = 有更新；悬停显示更新详情，并可一键更新并重启
 - 输入框上方的可折叠横幅：`有新版本 x（当前 y）`
 - 侧边栏底部更新入口：没打开会话时也可见
 - 详情包含：版本号、发布时间、包描述、仓库、dist-tags、release notes 链接
@@ -137,6 +138,7 @@ bash ~/ALL_Projects/deepseekHarness/restart-dsh.sh
 | `GET /api-deepseek-launcher/status` | 当前状态（版本、更新详情、启动器状态） |
 | `POST /api-deepseek-launcher/refresh` | 立即重新检查 |
 | `POST /api-deepseek-launcher/dismiss` | 忽略当前版本 |
+| `POST /api-deepseek-launcher/update-and-restart` | 一键更新并重启（需 `{confirm:true}`） |
 | `GET /api-deepseek-launcher/settings` | 读取当前设置 |
 | `POST /api-deepseek-launcher/settings` | 保存设置并即时应用 |
 

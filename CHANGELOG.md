@@ -6,6 +6,9 @@
 
 ## 0.2.0 - 2026-08-20
 
+- Fixed top-right status dot: green = latest, yellow = update; hover shows release details.
+- One-click update + restart from the top indicator (detached, logged, confirmation-gated).
+- Status section in Settings moved above the update-check settings.
 - Web settings panel (`settings.section`) for launcher name, bin dir, boot profile, package, registry and check interval.
 - Release metadata in the web UI: publish time, description, repository, dist-tags and release-notes link.
 - Custom launcher command with safe removal of the previous plugin-owned command.
