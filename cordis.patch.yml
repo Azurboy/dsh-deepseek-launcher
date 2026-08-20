@@ -1,0 +1,27 @@
+# dsh-deepseek-launcher bundle patch.
+#
+# Mounts the host half of the plugin in the web profile. The host half:
+#   * installs (idempotently) a customizable launcher command
+#     (default `deepseek` into ~/.local/bin),
+#   * checks the configured npm registry for a newer @deepseek-ai/dsh
+#     release and keeps full release metadata for the browser UI,
+#   * exposes /api-deepseek-launcher/* for the browser half: update banner,
+#     sidebar badge, and the settings section.
+#
+# All keys are also editable from the Web UI (Settings > DeepSeek Launcher);
+# values below are the first-boot defaults. Override any key from your
+# profile's cordis.patch.yml, for example:
+#   - id: deepseek-launcher
+#     config:
+#       checkIntervalMs: 3600000
+- insert:
+    - id: deepseek-launcher
+      name: dsh-deepseek-launcher
+      config:
+        checkIntervalMs: 21600000
+        packageName: '@deepseek-ai/dsh'
+        registry: ''
+        installLauncher: true
+        launcherName: deepseek
+        binDir: ''
+        launchProfile: web

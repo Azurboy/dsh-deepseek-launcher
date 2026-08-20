@@ -1,0 +1,77 @@
+{
+  "name": "dsh-deepseek-launcher",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness web launcher plugin: a customizable `deepseek` command plus in-Web release details and update notices (Codex / Claude Code style).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0",
+    "pnpm": ">=11 <12"
+  },
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/index.d.ts",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "COMMUNITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check lib/index.js && node --check lib/client.js"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "launcher",
+    "updater",
+    "release-notes",
+    "web"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1",
+    "@deepseek-ai/schemastery": "^3.18.1",
+    "@deepseek-ai/dsh-client-locale": ">=0.1.0-rc.6",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.5",
+    "react": "^18.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Azurboy/dsh-deepseek-launcher.git"
+  },
+  "homepage": "https://github.com/Azurboy/dsh-deepseek-launcher#readme",
+  "bugs": {
+    "url": "https://github.com/Azurboy/dsh-deepseek-launcher/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
