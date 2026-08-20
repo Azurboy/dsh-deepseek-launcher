@@ -1,0 +1,605 @@
+From 76b0aa57079f5e77a3bd237d57d54b05e308a200 Mon Sep 17 00:00:00 2001
+From: Ube <142561753+Azurboy@users.noreply.github.com>
+Date: Thu, 20 Aug 2026 23:21:50 +0800
+Subject: [PATCH] feat(cli): add deepseek command with web as the default
+ profile
+
+---
+ .../2026-08-20-deepseek-default-web.i18n.yaml |  6 ++
+ .../2026-08-20-deepseek-default-web.md        | 32 +++++++++++
+ .../2026-08-20-deepseek-default-web.zh.md     | 32 +++++++++++
+ apps/cli/README.i18n.yaml                     |  4 +-
+ apps/cli/README.md                            |  3 +
+ apps/cli/README.zh.md                         |  3 +
+ apps/cli/package.json                         |  3 +-
+ apps/cli/reference/README.i18n.yaml           |  4 +-
+ apps/cli/reference/README.md                  |  2 +
+ apps/cli/reference/README.zh.md               |  2 +
+ apps/cli/src/args.ts                          | 57 ++++++++++++++-----
+ apps/cli/src/bin.ts                           | 42 +-------------
+ apps/cli/src/deepseek.ts                      | 19 +++++++
+ apps/cli/src/launch.ts                        | 56 ++++++++++++++++++
+ apps/cli/tests/args.spec.ts                   | 27 +++++++++
+ apps/cli/tests/built-bin.e2e.ts               | 31 +++++++++-
+ apps/cli/tsdown.config.ts                     | 11 ++--
+ 17 files changed, 269 insertions(+), 65 deletions(-)
+ create mode 100644 .agents/notes/implemented/feature/2026-08-20-deepseek-default-web.i18n.yaml
+ create mode 100644 .agents/notes/implemented/feature/2026-08-20-deepseek-default-web.md
+ create mode 100644 .agents/notes/implemented/feature/2026-08-20-deepseek-default-web.zh.md
+ create mode 100644 apps/cli/src/deepseek.ts
+ create mode 100644 apps/cli/src/launch.ts
+
+diff --git a/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.i18n.yaml b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.i18n.yaml
+new file mode 100644
+index 0000000000..765e4c03ae
+--- /dev/null
++++ b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.i18n.yaml
+@@ -0,0 +1,6 @@
++# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
++# side as of the last confirmed-consistent state. Both languages carry equal authority;
++# after editing either side, bring the other along and re-record with:
++#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-20-deepseek-default-web.md
++2026-08-20-deepseek-default-web.md: 20a5841f187ac37fc9e1e2c205d55965d5fac5c4
++2026-08-20-deepseek-default-web.zh.md: dff0032e57a9bc28772884e53befac9f3c096749
+diff --git a/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.md b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.md
+new file mode 100644
+index 0000000000..20a5841f18
+--- /dev/null
++++ b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.md
+@@ -0,0 +1,32 @@
++# Agent Note: The `deepseek` command defaults to the web profile
++
++Status: implemented
++
++English | [中文](2026-08-20-deepseek-default-web.zh.md)
++
++## Problem
++
++`@deepseek-ai/dsh` ships one bin, `dsh`. The web surface — the profile most users start — requires `dsh web` or `dsh --profile web`. A first-time user must therefore remember the package name and an alias; `npx @deepseek-ai/dsh web` is the longest of the three spellings.
++
++## Decision
++
++Ship a second bin, `deepseek`, from the same package and the same parser. `parseDshArgs` gains `DshArgsOptions` `{ commandName?, defaultProfile? }`. The `deepseek` entry passes `commandName: 'deepseek'` and `defaultProfile: 'web'`, so a bare invocation resolves to `{ mode: 'profile', profile: 'web', patches: [], args: [] }`. Explicit `--profile <name>` selects any other profile, and the `web` and `plugin` subcommands stay available. The `dsh` entry keeps its current behavior, including the missing-profile usage error.
++
++The shared dispatch moves from `bin.ts` to `launch.ts`; `bin.ts` and `deepseek.ts` each parse their argv and call `runInvocation` with the same layered environment.
++
++## Alternatives considered
++
++**A third-party launcher wrapper.** Rejected for the in-box command: it requires a separate install step and cannot participate in versioned package publishing.
++
++**Defaulting the existing `dsh` bin to web.** Rejected: it changes `dsh` behavior for every existing script and makes the missing-profile error unreachable for the primary command.
++
++**A `package.json` bin alias only.** Rejected: a bare alias would still print `--profile <name> is required`, which is the exact failure this command exists to remove.
++
++**Teaching `web-startup` to print `deepseek`.** Deferred: `deepseek --help` hands the app's help to the web app, so its usage line remains `dsh --profile web` exactly as `dsh web --help` prints today; changing the app's displayed command name is independent.
++
++## Consequences
++
++- An installed `@deepseek-ai/dsh` exposes both `dsh` and `deepseek` bins.
++- `deepseek` equals `dsh web`; `deepseek --port 8080` equals `dsh web --port 8080`; `deepseek --profile headless "task"` equals `dsh --profile headless "task"`.
++- The CLI build now emits two tsdown entries; package `files` already ships `lib/*.js`.
++- Tests cover the parser default and explicit modes in `apps/cli/tests/args.spec.ts`, and the built `deepseek` entry in `apps/cli/tests/built-bin.e2e.ts`.
+diff --git a/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.zh.md b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.zh.md
+new file mode 100644
+index 0000000000..dff0032e57
+--- /dev/null
++++ b/.agents/notes/implemented/feature/2026-08-20-deepseek-default-web.zh.md
+@@ -0,0 +1,32 @@
++# Agent Note：`deepseek` 命令默认启动 web profile
++
++Status: implemented
++
++[English](2026-08-20-deepseek-default-web.md) | 中文
++
++## 问题
++
++`@deepseek-ai/dsh` 只发布一个 bin：`dsh`。大多数用户首先使用的 web 界面必须敲 `dsh web` 或 `dsh --profile web`。新用户既要记住包名，还要记住别名；`npx @deepseek-ai/dsh web` 是三种写法里最长的一种。
++
++## 决策
++
++由同一个包、同一个解析器发布第二个 bin：`deepseek`。`parseDshArgs` 增加 `DshArgsOptions` `{ commandName?, defaultProfile? }`。`deepseek` 入口传入 `commandName: 'deepseek'` 与 `defaultProfile: 'web'`，因此裸调用解析为 `{ mode: 'profile', profile: 'web', patches: [], args: [] }`。显式 `--profile <name>` 仍可选择其他 profile，`web` 与 `plugin` 子命令保持可用。`dsh` 入口行为不变，包括缺少 profile 时的用法错误。
++
++共享 dispatch 从 `bin.ts` 移到 `launch.ts`；`bin.ts` 与 `deepseek.ts` 各自解析 argv，并使用同一份分层环境调用 `runInvocation`。
++
++## 曾考虑的替代方案
++
++**第三方启动器包装脚本。** 否决：内置命令不应要求额外安装步骤，也无法随包版本一起发布。
++
++**让现有 `dsh` bin 默认 web。** 否决：会改变所有既有脚本中 `dsh` 的行为，并让主命令的缺少 profile 错误不可达。
++
++**只加 `package.json` bin 别名。** 否决：裸别名仍会打印 `--profile <name> is required`，而这正是新命令要消除的失败。
++
++**让 `web-startup` 打印 `deepseek`。** 暂缓：`deepseek --help` 把应用帮助交给 web app，因此其 usage 行仍为 `dsh --profile web`，与今天 `dsh web --help` 的打印一致；修改应用显示命令名是独立事项。
++
++## 后果
++
++- 安装后的 `@deepseek-ai/dsh` 同时提供 `dsh` 与 `deepseek` 两个 bin。
++- `deepseek` 等价于 `dsh web`；`deepseek --port 8080` 等价于 `dsh web --port 8080`；`deepseek --profile headless "task"` 等价于 `dsh --profile headless "task"`。
++- CLI 构建现在输出两个 tsdown entry；包 `files` 已经包含 `lib/*.js`。
++- 测试覆盖 `apps/cli/tests/args.spec.ts` 中的默认与显式解析，以及 `apps/cli/tests/built-bin.e2e.ts` 中构建后的 `deepseek` 入口。
+diff --git a/apps/cli/README.i18n.yaml b/apps/cli/README.i18n.yaml
+index f270fdf882..bb68e69418 100644
+--- a/apps/cli/README.i18n.yaml
++++ b/apps/cli/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write apps/cli/README.md
+-README.md: 9a8d722b044ed5d8e31e3c27e54f8c9ef0839f82
+-README.zh.md: 7889b4180b5ce2f65550f98708d498f324ac349d
++README.md: 194a2d73af7bca4196870097513fa1b4170d6367
++README.zh.md: 66352c6355f64c7b873ee62bb3f0ace579062d8c
+diff --git a/apps/cli/README.md b/apps/cli/README.md
+index 9a8d722b04..194a2d73af 100644
+--- a/apps/cli/README.md
++++ b/apps/cli/README.md
+@@ -11,6 +11,7 @@ The `dsh` command is the product launcher for profiles: ordered stacks of plugin
+ | `dsh --profile <name>` | Boot the named profile under `$DSH_HOME/profiles/<name>`. |
+ | `dsh --profile headless "job"` | Run one fresh persisted session, print the final answer, and exit. |
+ | `dsh web` | Alias of `--profile web`. |
++| `deepseek` | Same grammar as `dsh`, with `web` as the default profile. |
+ | `dsh plugin --profile <name> <pnpm args>` | Manage a profile's plugins by forwarding to pnpm in the profile directory. |
+ 
+ The invoking directory is the default workspace root. The `web` and `headless` profiles auto-initialize on first use from shipped templates; any other profile must be created through `dsh plugin`.
+@@ -20,6 +21,8 @@ The invoking directory is the default workspace root. The `web` and `headless` p
+ The launcher parses only its own flags and hands everything after them to the booted profile, where any injected app plugin may parse the shared immutable snapshot ([`dsh-cmdline`](../../packages/boot/cmdline/README.md)). Launcher flags therefore come first, and the first token the launcher does not recognize starts the app's arguments:
+ 
+ ```sh
++deepseek                             # boot the web profile (same as: dsh web)
++deepseek --port 8080                 # default-profile app argument (same as: dsh web --port 8080)
+ dsh --profile web --port 8080       # --port belongs to the web app
+ dsh --profile tui --resume <id>     # example, assuming the tui profile is installed; --resume belongs to the terminal app
+ dsh --profile headless "run the tests"
+diff --git a/apps/cli/README.zh.md b/apps/cli/README.zh.md
+index 7889b4180b..66352c6355 100644
+--- a/apps/cli/README.zh.md
++++ b/apps/cli/README.zh.md
+@@ -11,6 +11,7 @@
+ | `dsh --profile <name>` | 启动位于 `$DSH_HOME/profiles/<name>` 的指定 profile。 |
+ | `dsh --profile headless "job"` | 运行一个全新的持久化会话，打印最终答案并退出。 |
+ | `dsh web` | `--profile web` 的别名。 |
++| `deepseek` | 与 `dsh` 同语法，但默认 profile 为 `web`。 |
+ | `dsh plugin --profile <name> <pnpm args>` | 通过在 profile 目录中转发给 pnpm 来管理该 profile 的插件。 |
+ 
+ 运行命令时所在的目录将作为默认 workspace 根目录。`web` 和 `headless` profile 在首次使用时会从随附模板自动初始化；其他任何 profile 都必须通过 `dsh plugin` 创建。
+@@ -20,6 +21,8 @@
+ 启动器只解析自身的 flag，并将其后的所有内容交给已启动的 profile；注入该 profile 的任意应用插件都可以解析这份共享的不可变快照（[`dsh-cmdline`](../../packages/boot/cmdline/README.md)）。因此，启动器的 flag 必须写在最前面；启动器无法识别的第一个 token 标志着应用参数的开始：
+ 
+ ```sh
++deepseek                             # boot the web profile (same as: dsh web)
++deepseek --port 8080                 # default-profile app argument (same as: dsh web --port 8080)
+ dsh --profile web --port 8080       # --port belongs to the web app
+ dsh --profile tui --resume <id>     # example, assuming the tui profile is installed; --resume belongs to the terminal app
+ dsh --profile headless "run the tests"
+diff --git a/apps/cli/package.json b/apps/cli/package.json
+index 30e6f5da57..c758807e6a 100644
+--- a/apps/cli/package.json
++++ b/apps/cli/package.json
+@@ -12,7 +12,8 @@
+   },
+   "type": "module",
+   "bin": {
+-    "dsh": "lib/bin.js"
++    "dsh": "lib/bin.js",
++    "deepseek": "lib/deepseek.js"
+   },
+   "files": [
+     "lib/*.js",
+diff --git a/apps/cli/reference/README.i18n.yaml b/apps/cli/reference/README.i18n.yaml
+index a5851993dc..39e5add81c 100644
+--- a/apps/cli/reference/README.i18n.yaml
++++ b/apps/cli/reference/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write apps/cli/reference/README.md
+-README.md: e60f9d9e00dc77c8b2f22edcba67f9e8f3ba2f07
+-README.zh.md: a99531a67d447039803a7a8248f2cc30a19d9be9
++README.md: e0a5a179bf547284e2511ec2111e763290885e9e
++README.zh.md: c8282902955c73f7d7acee79f2592054f8b15982
+diff --git a/apps/cli/reference/README.md b/apps/cli/reference/README.md
+index e60f9d9e00..e0a5a179bf 100644
+--- a/apps/cli/reference/README.md
++++ b/apps/cli/reference/README.md
+@@ -64,6 +64,8 @@ Git-hosted plugins that ship sources build during install through their `prepare
+ 
+ ## Web alias
+ 
++`deepseek` ships as a second launcher entry with the same grammar and the `web` profile as its default. A bare `deepseek` resolves to `{ mode: 'profile', profile: 'web', patches: [], args: [] }`; `deepseek --port 8080` resolves to the same profile with `['--port', '8080']` as app arguments; `deepseek --help` is therefore the web app's help, not the launcher's. Explicit `--profile <name>` selects any other profile, and `deepseek web` / `deepseek plugin` remain available. The `dsh` entry is unchanged and still requires `--profile`.
++
+ `dsh web` is a hardcoded alias for `--profile web`; the flags after it belong to the web app, whose ordinary bundle provider parses them. `--host` and `--port` override the composed values of the rows that carry them, repeatable `--trusted-host` contributes invocation authorities through `ctx.webRuntime.trustedHosts` (a deployment expression concatenates its own authorities), and `--no-open` disables the default-browser handoff for this invocation. The client-plugin HMR receiver is always mounted and stays idle until a separate `pnpm run dev:web` watcher rebuilds client bundles.
+ 
+ ```sh
+diff --git a/apps/cli/reference/README.zh.md b/apps/cli/reference/README.zh.md
+index a99531a67d..c828290295 100644
+--- a/apps/cli/reference/README.zh.md
++++ b/apps/cli/reference/README.zh.md
+@@ -64,6 +64,8 @@ dsh --profile tui
+ 
+ ## Web 别名
+ 
++`deepseek` 作为第二个启动器入口随包发布，语法与 `dsh` 相同，但默认 profile 为 `web`。裸 `deepseek` 解析为 `{ mode: 'profile', profile: 'web', patches: [], args: [] }`；`deepseek --port 8080` 解析为同一 profile 且应用参数为 `['--port', '8080']`；因此 `deepseek --help` 显示 web 应用的帮助而非启动器帮助。显式 `--profile <name>` 可选择其他 profile，`deepseek web` / `deepseek plugin` 仍然可用。`dsh` 入口保持不变，仍要求 `--profile`。
++
+ `dsh web` 是 `--profile web` 的硬编码别名；写在它之后的 flag 属于 web 应用，由组合包中的普通提供方解析。`--host` 和 `--port` 覆盖承载它们的那些行的组合取值，可重复的 `--trusted-host` 通过 `ctx.webRuntime.trustedHosts` 提供本次调用的 authority（部署表达式会拼接自己的 authority），`--no-open` 则只对本次调用关闭默认浏览器交接。客户端插件 HMR（热模块替换）接收器始终挂载，在单独运行的 `pnpm run dev:web` watcher 重建客户端 bundle 之前保持空闲。
+ 
+ ```sh
+diff --git a/apps/cli/src/args.ts b/apps/cli/src/args.ts
+index 27d92dcf66..68ddc9e5c4 100644
+--- a/apps/cli/src/args.ts
++++ b/apps/cli/src/args.ts
+@@ -11,7 +11,9 @@
+  * and `dsh --profile web -h` prints the web app's help, not this one's.
+  *
+  * `web` is a hardcoded alias for `--profile web`; `plugin` manages a profile's
+- * plugin dependencies by forwarding to pnpm.
++ * plugin dependencies by forwarding to pnpm. The `deepseek` entry supplies the
++ * same grammar with a `web` default profile, so a bare `deepseek` boots the
++ * browser surface while `deepseek --profile <name>` keeps every other mode.
+  * @module @deepseek-ai/dsh/args
+  */
+ 
+@@ -47,6 +49,14 @@ interface PluginInvocation {
+ /** The resolved `dsh` invocation. Help, version, and errors exit inside {@link parseDshArgs}. */
+ export type DshInvocation = ProfileInvocation | DumpConfigInvocation | PluginInvocation
+ 
++/** Parser identity shared by the `dsh` and `deepseek` command entries. */
++export interface DshArgsOptions {
++  /** Name printed in the launcher's own help and version output. */
++  commandName?: string
++  /** Profile a bare invocation boots; `dsh` has none, `deepseek` uses `web`. */
++  defaultProfile?: string
++}
++
+ /** Launcher flags shared by the default command and the `web` alias. */
+ interface BootOptions {
+   patch?: string[]
+@@ -61,15 +71,27 @@ interface BootOptions {
+ const collect = (value: string, previous: string[] = []): string[] => [...previous, value]
+ 
+ /** The launcher's own help text; each app prints its own. */
+-const HELP_EXAMPLES = `
++function helpExamples(commandName: string, defaultProfile?: string): string {
++  if (defaultProfile === 'web') {
++    return `
++Examples:
++  ${commandName}                                      boot the web profile (the default)
++  ${commandName} --port 8080                          pass flags to the web app
++  ${commandName} --profile headless "run the tests"   boot another profile
++  ${commandName} --profile tui --resume <session>     arguments after the launcher flags reach the app
++  ${commandName} plugin --profile tui add <package>   install a plugin into the tui profile
++`
++  }
++  return `
+ Examples:
+-  dsh --profile web                          boot the web profile (same as: dsh web)
+-  dsh --profile headless "run the tests"     answer one task, print the result, and exit
+-  dsh --profile tui --patch ./extra.yml      boot a custom profile with one extra overlay
+-  dsh --profile tui --resume <session>       arguments after the launcher flags reach the app
+-  dsh --profile web --help                   the web app's own flags and help
+-  dsh plugin --profile tui add <package>     install a plugin into the tui profile
++  ${commandName} --profile web                          boot the web profile (same as: ${commandName} web)
++  ${commandName} --profile headless "run the tests"     answer one task, print the result, and exit
++  ${commandName} --profile tui --patch ./extra.yml      boot a custom profile with one extra overlay
++  ${commandName} --profile tui --resume <session>       arguments after the launcher flags reach the app
++  ${commandName} --profile web --help                   the web app's own flags and help
++  ${commandName} plugin --profile tui add <package>     install a plugin into the tui profile
+ `
++}
+ 
+ /**
+  * Resolve a boot or dump invocation from the launcher flags and the leftover
+@@ -109,25 +131,28 @@ function resolveBoot(program: Command, profile: string, options: BootOptions, ar
+  * @param version - version string printed by `--version`.
+  * @returns the resolved invocation.
+  */
+-export function parseDshArgs(argv: readonly string[], version: string): DshInvocation {
++export function parseDshArgs(argv: readonly string[], version: string, options: DshArgsOptions = {}): DshInvocation {
++  const commandName = options.commandName ?? 'dsh'
++  const defaultProfile = options.defaultProfile
+   let resolved: DshInvocation | undefined
+   // Annotated, not inferred: the actions below call back into `program`, and an
+   // inferred type would be circular through its own chain.
+   const program: Command = new Command()
+   program
+-    .name('dsh')
++    .name(commandName)
+     .version(version, '-V, --version', 'output the version number')
+-    .description('dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.')
+-    .addHelpText('after', HELP_EXAMPLES)
++    .description(`${commandName}: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.`)
++    .addHelpText('after', helpExamples(commandName, defaultProfile))
+     .exitOverride()
+     // The launcher's flags come first and end at the first token it does not
+     // know; everything from there on belongs to the booted app, including
+-    // its -h. `dsh -h` with no profile still prints this help, below.
++    // its -h. `dsh -h` with no profile still prints this help, below. The
++    // `deepseek` entry instead hands a bare invocation to its default profile.
+     .helpOption(false)
+     .allowUnknownOption()
+     .passThroughOptions()
+     .enablePositionalOptions()
+-    .argument('[args...]', 'arguments for the booted profile\'s app (see: dsh --profile <name> --help)')
++    .argument('[args...]', `arguments for the booted profile's app (see: ${commandName} --profile <name> --help)`)
+     .option('--profile <name>', 'the profile under $DSH_HOME/profiles to boot')
+     .option('--patch <path>', 'extra patch-list overlay applied after the profile layer (repeatable)', collect)
+     .option('--dump-config', 'print the composed profile tree and exit')
+@@ -136,6 +161,10 @@ export function parseDshArgs(argv: readonly string[], version: string): DshInvoc
+       // With the app owning -h, the launcher's own help is what a bare
+       // `dsh -h` (no profile to hand it to) must print.
+       if (options.profile === undefined) {
++        if (defaultProfile !== undefined && defaultProfile !== '') {
++          resolved = resolveBoot(program, defaultProfile, options, args)
++          return
++        }
+         if (args.some(argument => argument === '-h' || argument === '--help')) program.help()
+         program.error('error: --profile <name> is required')
+       }
+diff --git a/apps/cli/src/bin.ts b/apps/cli/src/bin.ts
+index 9aa44f8b22..cc56fc7d8d 100644
+--- a/apps/cli/src/bin.ts
++++ b/apps/cli/src/bin.ts
+@@ -8,46 +8,8 @@
+ 
+ /* v8 ignore file -- built-bin acceptance exercises this self-executing dispatch. */
+ 
+-import { readFileSync } from 'node:fs'
+-import { fileURLToPath } from 'node:url'
+-import { loadLayeredEnv } from '@deepseek-ai/dsh-app-boot'
+ import { parseDshArgs } from './args.ts'
+-
+-// Both the source tree (apps/cli/src) and the bundled bin (apps/cli/lib) sit
+-// one directory under apps/cli, so the checked-in manifest resolves with the
+-// same relative hop from either artifact.
+-/** This app's version, read from its checked-in package.json. */
+-function readVersion(): string {
+-  const manifest = JSON.parse(
+-    readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
+-  ) as { version?: unknown }
+-  return typeof manifest.version === 'string' ? manifest.version : '0.0.0'
+-}
++import { loadEnvironment, readVersion, runInvocation } from './launch.ts'
+ 
+ const invocation = parseDshArgs(process.argv.slice(2), readVersion())
+-
+-switch (invocation.mode) {
+-  case 'profile': {
+-    const { runProfile } = await import('./profile-boot.ts')
+-    await runProfile({
+-      environment: loadLayeredEnv('dsh'),
+-      profile: invocation.profile,
+-      patchFiles: invocation.patches,
+-      args: invocation.args,
+-    })
+-    break
+-  }
+-  case 'plugin': {
+-    const { runPlugin } = await import('./plugin.ts')
+-    process.exit(runPlugin(invocation.profile, invocation.args))
+-    break
+-  }
+-  case 'dump-config': {
+-    const { runDumpConfig } = await import('./dump-config.ts')
+-    runDumpConfig(invocation.profile, invocation.defaultOnly, invocation.patches)
+-    break
+-  }
+-  default:
+-    invocation satisfies never
+-    throw new Error(`dsh: unhandled invocation mode ${JSON.stringify(invocation)}`)
+-}
++await runInvocation(invocation, loadEnvironment())
+diff --git a/apps/cli/src/deepseek.ts b/apps/cli/src/deepseek.ts
+new file mode 100644
+index 0000000000..2520f5d37d
+--- /dev/null
++++ b/apps/cli/src/deepseek.ts
+@@ -0,0 +1,19 @@
++#!/usr/bin/env node
++/**
++ * deepseek — the `dsh` command grammar with the `web` profile as its default.
++ * A bare `deepseek` therefore boots the browser surface, while every other
++ * dsh mode stays available through `deepseek --profile <name>` and
++ * `deepseek plugin`.
++ * @module @deepseek-ai/dsh/deepseek
++ */
++
++/* v8 ignore file -- built-bin acceptance exercises this self-executing dispatch. */
++
++import { parseDshArgs } from './args.ts'
++import { loadEnvironment, readVersion, runInvocation } from './launch.ts'
++
++const invocation = parseDshArgs(process.argv.slice(2), readVersion(), {
++  commandName: 'deepseek',
++  defaultProfile: 'web',
++})
++await runInvocation(invocation, loadEnvironment())
+diff --git a/apps/cli/src/launch.ts b/apps/cli/src/launch.ts
+new file mode 100644
+index 0000000000..a10df1b0a4
+--- /dev/null
++++ b/apps/cli/src/launch.ts
+@@ -0,0 +1,56 @@
++import { readFileSync } from 'node:fs'
++import { fileURLToPath } from 'node:url'
++import { loadLayeredEnv } from '@deepseek-ai/dsh-app-boot'
++import type { LaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
++import type { DshInvocation } from './args.ts'
++
++/**
++ * Shared runner for the `dsh` and `deepseek` command entries. Both entries
++ * resolve argv through {@link parseDshArgs} and dispatch the same modes; the
++ * entries differ only in parser identity (`commandName`, `defaultProfile`).
++ */
++
++// Both the source tree (apps/cli/src) and the bundled bin (apps/cli/lib) sit
++// one directory under apps/cli, so the checked-in manifest resolves with the
++// same relative hop from either artifact.
++/** This app's version, read from its checked-in package.json. */
++export function readVersion(): string {
++  const manifest = JSON.parse(
++    readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
++  ) as { version?: unknown }
++  return typeof manifest.version === 'string' ? manifest.version : '0.0.0'
++}
++
++/** Run the resolved invocation with the frozen layered launch environment. */
++export async function runInvocation(invocation: DshInvocation, environment: LaunchEnvironmentSnapshot): Promise<void> {
++  switch (invocation.mode) {
++    case 'profile': {
++      const { runProfile } = await import('./profile-boot.ts')
++      await runProfile({
++        environment,
++        profile: invocation.profile,
++        patchFiles: invocation.patches,
++        args: invocation.args,
++      })
++      break
++    }
++    case 'plugin': {
++      const { runPlugin } = await import('./plugin.ts')
++      process.exit(runPlugin(invocation.profile, invocation.args))
++      break
++    }
++    case 'dump-config': {
++      const { runDumpConfig } = await import('./dump-config.ts')
++      runDumpConfig(invocation.profile, invocation.defaultOnly, invocation.patches)
++      break
++    }
++    default:
++      invocation satisfies never
++      throw new Error(`dsh: unhandled invocation mode ${JSON.stringify(invocation)}`)
++  }
++}
++
++/** The layered environment both entries materialize before dispatching. */
++export function loadEnvironment(): LaunchEnvironmentSnapshot {
++  return loadLayeredEnv('dsh')
++}
+diff --git a/apps/cli/tests/args.spec.ts b/apps/cli/tests/args.spec.ts
+index b76326d799..700e9d5524 100644
+--- a/apps/cli/tests/args.spec.ts
++++ b/apps/cli/tests/args.spec.ts
+@@ -3,6 +3,11 @@ import { parseDshArgs } from '../src/args.ts'
+ 
+ const parse = (argv: string[]) => parseDshArgs(argv, '1.2.3')
+ 
++const parseDeepseek = (argv: string[]) => parseDshArgs(argv, '1.2.3', {
++  commandName: 'deepseek',
++  defaultProfile: 'web',
++})
++
+ /** Capture the process exit code while muting Commander's output. */
+ function exitCode(argv: string[]): number {
+   const exit = vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('exit') })
+@@ -104,3 +109,25 @@ describe('parseDshArgs', () => {
+     expect(exitCode(['--version'])).toBe(0)
+   })
+ })
++
++describe('parseDshArgs deepseek entry', () => {
++  it('defaults a bare invocation and app flags to the web profile', () => {
++    expect(parseDeepseek([])).toEqual({ mode: 'profile', profile: 'web', patches: [], args: [] })
++    expect(parseDeepseek(['--port', '8080']))
++      .toEqual({ mode: 'profile', profile: 'web', patches: [], args: ['--port', '8080'] })
++    expect(parseDeepseek(['--patch', 'extra.yml']))
++      .toEqual({ mode: 'profile', profile: 'web', patches: ['extra.yml'], args: [] })
++    expect(parseDeepseek(['--help']))
++      .toEqual({ mode: 'profile', profile: 'web', patches: [], args: ['--help'] })
++  })
++
++  it('keeps every explicit dsh mode reachable', () => {
++    expect(parseDeepseek(['web'])).toEqual({ mode: 'profile', profile: 'web', patches: [], args: [] })
++    expect(parseDeepseek(['--profile', 'headless', 'run', 'the', 'tests']))
++      .toEqual({ mode: 'profile', profile: 'headless', patches: [], args: ['run', 'the', 'tests'] })
++    expect(parseDeepseek(['--profile', 'web', '--dump-config']))
++      .toEqual({ mode: 'dump-config', profile: 'web', defaultOnly: false, patches: [] })
++    expect(parseDeepseek(['plugin', '--profile', 'tui', 'add', 'turtle-ui']))
++      .toEqual({ mode: 'plugin', profile: 'tui', args: ['add', 'turtle-ui'] })
++  })
++})
+diff --git a/apps/cli/tests/built-bin.e2e.ts b/apps/cli/tests/built-bin.e2e.ts
+index c8e551306f..270e2692db 100644
+--- a/apps/cli/tests/built-bin.e2e.ts
++++ b/apps/cli/tests/built-bin.e2e.ts
+@@ -12,18 +12,20 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
+ // prints what this manifest carries, so no test may pin it to a literal.
+ const cliVersion = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
+ const dshBin = join(repoRoot, 'apps/cli/lib/bin.js')
++const deepseekBin = join(repoRoot, 'apps/cli/lib/deepseek.js')
+ const invalidProvider = fileURLToPath(new URL('./fixtures/invalid-provider.cordis.yml', import.meta.url))
+ 
+ async function runBuiltBin(
+   args: readonly string[] = [],
+   env: Readonly<Record<string, string | undefined>> = {},
+   cwd?: string,
++  entry: string = dshBin,
+ ): Promise<{ stdout: string; code: number; stderr: string }> {
+   const childEnv = Object.fromEntries(
+     Object.entries({ ...process.env, ...env })
+       .filter((entry): entry is [string, string] => entry[1] !== undefined),
+   )
+-  const result = await execa(process.execPath, [dshBin, ...args], {
++  const result = await execa(process.execPath, [entry, ...args], {
+     input: '',
+     timeout: 25_000,
+     killSignal: 'SIGKILL',
+@@ -326,6 +328,33 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)',
+     }
+   }, 30_000)
+ 
++
++  it('ships deepseek with web as the default profile and keeps explicit modes', async () => {
++    const home = mkdtempSync(join(tmpdir(), 'dsh-deepseek-help-'))
++    try {
++      const help = await runBuiltBin(['--help'], {
++        DSH_HOME: home,
++        DSH_TELEMETRY_DISABLED: '1',
++      }, undefined, deepseekBin)
++      expect(help.code).toBe(0)
++      expect(help.stderr).toBe('')
++      // The web app owns --help once the default profile is selected, exactly
++      // as `dsh web --help` does today.
++      expect(help.stdout).toContain('Usage: dsh --profile web')
++      expect(help.stdout).toContain('--port <port>')
++      expect(help.stdout).not.toContain('deepseek web: http://')
++
++      const dump = await runBuiltBin(['--dump-config'], {
++        DSH_HOME: home,
++        DSH_TELEMETRY_DISABLED: '1',
++      }, undefined, deepseekBin)
++      expect(dump.code).toBe(0)
++      expect(dump.stdout).toContain('id: web-runtime')
++    } finally {
++      rmSync(home, { recursive: true, force: true })
++    }
++  }, 30_000)
++
+   it('routes help and usage errors without activating startup-dependent rows', async () => {
+     const home = mkdtempSync(join(tmpdir(), 'dsh-app-help-'))
+     try {
+diff --git a/apps/cli/tsdown.config.ts b/apps/cli/tsdown.config.ts
+index 51dec0dc6c..22a8ce4a37 100644
+--- a/apps/cli/tsdown.config.ts
++++ b/apps/cli/tsdown.config.ts
+@@ -1,13 +1,14 @@
+ import { defineConfig } from 'tsdown'
+ 
+ /**
+- * The dsh CLI ships one entry: the `bin` referenced by package.json `bin`.
+- * The root tsdown builds only `lib/types/index.js`, so this override points at
+- * `lib/types/bin.js` instead; its reachable mode modules bundle with it.
+- * Declarations come from `tsc -b` (dts: false), matching every package.
++ * The dsh CLI ships two entries: `dsh` and `deepseek`, referenced by
++ * package.json `bin`. The root tsdown builds only `lib/types/index.js`, so
++ * this override points at their compiled entry points instead; reachable mode
++ * modules bundle with each. Declarations come from `tsc -b` (dts: false),
++ * matching every package.
+  */
+ export default defineConfig({
+-  entry: ['lib/types/bin.js'],
++  entry: ['lib/types/bin.js', 'lib/types/deepseek.js'],
+   outDir: 'lib',
+   format: ['esm'],
+   platform: 'node',
+-- 
+2.49.0
+
